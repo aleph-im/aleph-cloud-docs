@@ -218,17 +218,28 @@ aleph instance create <name> \
   --confidential --tee sev-snp \
   --runtime snp-1.2 \
   --size 4vcpu-8gb \
-  --crn <CRN_HASH> \
+  --crn-hash <CRN_HASH> \
   --ssh-pubkey-file ~/.ssh/id_ed25519.pub
 ```
 
-For a confidential GPU instance, replace the runtime and add the GPU requirement:
+For a confidential GPU instance, use the full command:
 
 ```bash
+aleph instance create <name> \
+  --encrypt-rootfs ./debian13-rootfs.ext4 \
+  --passphrase-file ./luks-passphrase \
+  --confidential --tee sev-snp \
   --confidential-gpu blackwell \
   --confidential-gpu-model 10de:2bb5 \
-  --runtime snp-gpu-1.1
+  --runtime snp-gpu-1.1 \
+  --size 4vcpu-8gb \
+  --crn-hash <CRN_HASH> \
+  --ssh-pubkey-file ~/.ssh/id_ed25519.pub
 ```
+
+`--crn-hash` is the create-time placement flag and takes a node hash. On
+`instance start` and `instance unlock`, `--crn` targets the CRN and accepts a
+node hash or a CRN URL.
 
 ::: info GPU driver compatibility
 The `snp-gpu-1.1` runtime advertises NVIDIA driver `595.71.05`. A userspace
@@ -249,6 +260,12 @@ for the `start` and `unlock` steps.
 
 ## Next Steps
 
-Now that you have created and registered your encrypted disk image, you can proceed to [creating a confidential instance](/devhub/compute-resources/confidential-instances/04-confidential-instance-deploy) on Aleph Cloud.
+If you followed the legacy full-disk flow above, now that you have created and
+registered your encrypted disk image, you can proceed to
+[creating a confidential instance](/devhub/compute-resources/confidential-instances/04-confidential-instance-deploy)
+on Aleph Cloud.
+
+If you used the SEV-SNP `--encrypt-rootfs` flow, continue with the
+[SEV-SNP deployment steps](/devhub/compute-resources/confidential-instances/04-confidential-instance-deploy#sev-snp-confidential-instance-cli-0-22).
 
 If you encounter any issues during this process, refer to our [troubleshooting guide](/devhub/compute-resources/confidential-instances/05-confidential-instance-troubleshooting).
