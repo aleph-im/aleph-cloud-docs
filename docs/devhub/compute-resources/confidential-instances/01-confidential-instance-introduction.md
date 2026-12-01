@@ -1,6 +1,10 @@
 # Confidential Computing
 
-Aleph Cloud supports confidential virtual machines, secured with AMD SEV (Secure Encrypted Virtualization). This technology is also known as TEE (Trusted Execution Environment) and provides enhanced security for your workloads.
+Aleph Cloud supports confidential virtual machines, secured with AMD SEV and SEV-SNP (Secure Encrypted Virtualization). This technology is also known as TEE (Trusted Execution Environment) and provides enhanced security for your workloads.
+
+::: info SEV-SNP and legacy SEV
+The current confidential instance flow is SEV-SNP (`--confidential --tee sev-snp`). Some pages still describe the legacy AMD SEV flow; those sections are labelled as legacy.
+:::
 
 ## What is Confidential Computing?
 
@@ -78,7 +82,7 @@ For detailed deployment instructions, see the [confidential instance creation gu
 ## Limitations and Considerations
 
 - Confidential computing is currently in beta on Aleph Cloud
-- Only AMD SEV is supported (Intel SGX support is planned for future releases)
+- AMD SEV/SEV-ES (legacy) and AMD SEV-SNP (current) are supported; Intel TDX support is limited to V-Programs
 - There is a small performance overhead compared to regular VMs
 - The initial setup process is more complex than standard VMs
 

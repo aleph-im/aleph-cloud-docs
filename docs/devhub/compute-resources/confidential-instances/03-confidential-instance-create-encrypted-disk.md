@@ -2,6 +2,12 @@
 
 This guide walks you through the process of creating an encrypted virtual machine disk image for confidential computing on Aleph Cloud. The encrypted disk ensures that even the compute resource node running your instance cannot access, read, or modify its content.
 
+::: warning Legacy full-disk flow
+Steps 1–9 describe the legacy full-disk image flow: a partitioned image with GRUB, an initramfs, and an encrypted OS partition. It is used by the legacy AMD SEV workflow.
+
+The current SEV-SNP `aleph instance create --encrypt-rootfs` flow works differently: it encrypts a plain **ext4 rootfs**, and the measured runtime chroots into it. See [SEV-SNP encrypted rootfs](#sev-snp-encrypted-rootfs-cli-0-22) below.
+:::
+
 ## Overview
 
 The process involves:
@@ -167,6 +173,79 @@ aleph file list
 ```
 
 Look for your file in the output and note the ItemHash.
+
+## SEV-SNP Encrypted Rootfs (CLI 0.22+)
+
+The current `aleph instance create --encrypt-rootfs` flow encrypts a plain ext4
+rootfs, uploads the LUKS2 container, and injects the passphrase after attestation.
+It does not create a full boot disk: the measured runtime mounts the rootfs,
+chroots into it, and starts its `/sbin/init`.
+
+::: danger The rootfs init must stay in the foreground
+The runtime starts `/sbin/init` from the rootfs as a child process, not as PID 1.
+The init must stay in the foreground. Standard systemd cannot run in this
+environment: a Debian or Ubuntu `/sbin/init` that points to systemd exits
+immediately and the VM powers off with:
+
+```text
+init: starting /sbin/init from rootfs
+init: /sbin/init exited; powering off
+```
+
+Do not use a stock systemd cloud image as the `--encrypt-rootfs` source. Use a
+foreground init that starts the service the VM should run.
+:::
+
+A minimal foreground init for an SSH-only test looks like this:
+
+```sh
+#!/bin/sh
+# /sbin/init inside the encrypted rootfs
+mkdir -p /run/sshd
+exec /usr/sbin/sshd -D -e
+```
+
+The SSH public keys must be baked into the rootfs (for example in
+`/root/.ssh/authorized_keys`). The runtime brings up the guest network and
+provides `/proc`, `/sys`, `/dev`, and the secrets directory.
+
+Create the encrypted instance:
+
+```bash
+aleph instance create <name> \
+  --encrypt-rootfs ./debian13-rootfs.ext4 \
+  --passphrase-file ./luks-passphrase \
+  --confidential --tee sev-snp \
+  --runtime snp-1.2 \
+  --size 4vcpu-8gb \
+  --crn <CRN_HASH> \
+  --ssh-pubkey-file ~/.ssh/id_ed25519.pub
+```
+
+For a confidential GPU instance, replace the runtime and add the GPU requirement:
+
+```bash
+  --confidential-gpu blackwell \
+  --confidential-gpu-model 10de:2bb5 \
+  --runtime snp-gpu-1.1
+```
+
+::: info GPU driver compatibility
+The `snp-gpu-1.1` runtime advertises NVIDIA driver `595.71.05`. A userspace
+driver from an older distribution release may not match the runtime's kernel
+driver. Confirm the userspace NVIDIA version in the rootfs before relying on
+CUDA or `nvidia-smi`.
+:::
+
+The CCN upload endpoint may reject files larger than its IPFS limit (currently
+around 1 GiB on the official CCN). For larger images, pre-encrypt the rootfs as
+LUKS2, upload the `.luks` file to IPFS, pin it with `aleph file pin <CID>`, and
+create the instance with `--image <STORE_ITEM_HASH>` instead of
+`--encrypt-rootfs`. The `--image` path does not encrypt the image; it must
+already be the LUKS2 container expected by the runtime.
+
+After the instance is created, see [Deploying a Confidential Instance](/devhub/compute-resources/confidential-instances/04-confidential-instance-deploy)
+for the `start` and `unlock` steps.
 
 ## Next Steps
 

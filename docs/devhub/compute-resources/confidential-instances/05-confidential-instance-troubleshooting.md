@@ -100,6 +100,42 @@ aleph instance confidential init-session <vm_hash>
 aleph instance confidential start <vm_hash>
 ```
 
+### VM Powers Off After LUKS Unlock
+
+If the logs show the LUKS volume unlocked and mounted, followed by:
+
+```text
+init: starting /sbin/init from rootfs
+init: /sbin/init exited; powering off
+```
+
+then the encrypted rootfs is valid, but its `/sbin/init` is not compatible with
+the SEV-SNP chroot runtime. The runtime starts the rootfs init as a child
+process, not as PID 1; standard systemd cannot run there and exits immediately.
+
+Replace the systemd init with a foreground init that starts your service and
+stays in the foreground.
+
+### SEV-SNP TCB Below the Required Floor
+
+If `aleph instance unlock` fails with:
+
+```text
+SEV-SNP TCB below the required floor: launch TCB below floor (Microcode X<Y)
+```
+
+the CRN's AMD microcode/firmware is older than the network's minimum. Use
+another CRN, or ask the node operator to update the host firmware. For
+controlled testing only, you can acknowledge the downgrade:
+
+```bash
+aleph instance unlock <vm-hash> \
+  --crn <CRN_URL> \
+  --passphrase-file ./luks-passphrase \
+  --min-tcb microcode=<X> \
+  --accept-outdated-tcb
+```
+
 ### "Bad Measurement" Error
 
 If you see this error in the logs:

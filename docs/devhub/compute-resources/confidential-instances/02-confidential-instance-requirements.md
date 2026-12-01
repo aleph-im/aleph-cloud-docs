@@ -2,6 +2,10 @@
 
 This page outlines the requirements for creating and deploying confidential virtual machines on Aleph Cloud.
 
+::: info Current SEV-SNP flow
+The current `aleph instance create --confidential --tee sev-snp` flow needs a CRN with AMD SEV-SNP support and a TCB at or above the network floor. The `sevctl`/`guestmount` tooling described below belongs to the legacy AMD SEV full-disk flow; the `--encrypt-rootfs` flow uses `cryptsetup`, `losetup`, `e2fsprogs`, and `util-linux`.
+:::
+
 ## System Requirements
 
 Creating a confidential virtual machine currently requires the creation of an encrypted disk on a machine you trust. Your system must meet the following requirements:
@@ -25,16 +29,20 @@ To create and deploy confidential virtual machines, you'll need the following so
 The [Aleph CLI](/devhub/sdks-and-tools/aleph-cli/) is used to interact with the Aleph Cloud network. Install it using one of the following methods:
 
 ::: code-group
+
 ```sh [macOS]
 brew install aleph-im/homebrew-tap/aleph-cli
 ```
+
 ```sh [Linux (Debian/Ubuntu)]
 curl -fsSL https://apt.aleph.im/install.sh | sudo bash
 sudo apt install aleph-cli
 ```
+
 ```sh [Cargo (any platform)]
 cargo install aleph-cli
 ```
+
 :::
 
 For detailed installation instructions, see the [Aleph CLI documentation](/devhub/sdks-and-tools/aleph-cli/).

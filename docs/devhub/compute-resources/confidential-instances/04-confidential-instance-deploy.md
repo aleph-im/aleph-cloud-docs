@@ -11,9 +11,86 @@ Before proceeding, ensure you have:
 3. The ItemHash of your encrypted disk image (obtained from `aleph file list`)
 4. ALEPH tokens for payment (either for staking or streaming payments)
 
-## Deployment Methods
+## SEV-SNP Confidential Instance (CLI 0.22+)
 
-There are two methods to deploy a confidential instance on Aleph Cloud:
+For the current SEV-SNP flow, use `--confidential --tee sev-snp` with a
+pre-encrypted rootfs or with `--encrypt-rootfs`.
+
+### Step 1: Create the Instance
+
+```bash
+aleph instance create <name> \
+  --encrypt-rootfs ./debian13-rootfs.ext4 \
+  --passphrase-file ./luks-passphrase \
+  --confidential --tee sev-snp \
+  --runtime snp-1.2 \
+  --size 4vcpu-8gb \
+  --crn <CRN_HASH> \
+  --ssh-pubkey-file ~/.ssh/id_ed25519.pub
+```
+
+The rootfs must contain a foreground `/sbin/init`; a stock systemd image will
+exit and power off the VM. See [Creating an Encrypted Disk Image](/devhub/compute-resources/confidential-instances/03-confidential-instance-create-encrypted-disk)
+for the init requirements.
+
+For a confidential GPU instance, add:
+
+```bash
+  --confidential-gpu blackwell \
+  --confidential-gpu-model 10de:2bb5 \
+  --runtime snp-gpu-1.1
+```
+
+### Step 2: Start the Instance
+
+```bash
+aleph instance start <vm-hash> --crn-url <CRN_URL>
+```
+
+### Step 3: Inject the LUKS Passphrase
+
+The passphrase is injected after the guest's attestation report is verified:
+
+```bash
+aleph instance unlock <vm-hash> \
+  --crn <CRN_URL> \
+  --passphrase-file ./luks-passphrase
+```
+
+`unlock` is required after every boot because the secret is not persisted.
+
+::: warning SEV-SNP TCB floor
+If `unlock` fails with `SEV-SNP TCB below the required floor`, the CRN's AMD
+microcode/firmware is older than the network minimum. Use another CRN. For
+controlled testing only, you can lower the floor explicitly:
+
+```bash
+aleph instance unlock <vm-hash> \
+  --crn <CRN_URL> \
+  --passphrase-file ./luks-passphrase \
+  --min-tcb microcode=<value> \
+  --accept-outdated-tcb
+```
+
+This is a security downgrade; do not use it for production workloads.
+:::
+
+### Step 4: Verify and Connect
+
+```bash
+aleph instance list
+aleph instance ssh <vm-hash>
+```
+
+## Deployment Methods (Legacy AMD SEV)
+
+::: warning Legacy flow
+The methods below document the legacy AMD SEV flow from CLI v0.11.1
+(`aleph instance confidential ...`). They do not apply to SEV-SNP or the
+`--encrypt-rootfs` flow above.
+:::
+
+There are two methods to deploy a legacy confidential instance on Aleph Cloud:
 
 1. **Automatic Method**: A streamlined approach using a single command
 2. **Manual Method**: A step-by-step approach offering more control
