@@ -11,7 +11,7 @@ Before proceeding, ensure you have:
 3. For the current SEV-SNP `--encrypt-rootfs` flow: a plain ext4 rootfs with a foreground init and baked-in SSH keys, or a pre-encrypted LUKS2 image and its STORE item hash
 4. For the legacy AMD SEV flow only: `sevctl` and the ItemHash of an uploaded encrypted full-disk image, following the [Encrypted Disk Image](/devhub/compute-resources/confidential-instances/03-confidential-instance-create-encrypted-disk) guide
 
-## SEV-SNP Confidential Instance (CLI 0.22+)
+## SEV-SNP Confidential Instance
 
 For the current SEV-SNP flow, use `--confidential --tee sev-snp` with a
 pre-encrypted rootfs or with `--encrypt-rootfs`.

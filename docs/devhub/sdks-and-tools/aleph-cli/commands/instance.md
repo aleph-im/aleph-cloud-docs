@@ -273,15 +273,15 @@ aleph instance unlock [OPTIONS] <VM_ID>
 
 #### Options
 
-| Option                     | Description                                                            |
-| -------------------------- | ---------------------------------------------------------------------- |
-| `--crn <CRN>`              | CRN node hash, unique fragment, or URL (overrides scheduler discovery) |
-| `--passphrase-file <PATH>` | Read the LUKS passphrase from a file                                   |
-| `--min-tcb <COMPONENTS>`   | Lower or raise the TCB floor, e.g. `microcode=72`                      |
-| `--accept-outdated-tcb`    | Acknowledge a TCB below the network floor (testing only)               |
-| `--expected-measurement`   | Override the expected launch measurement                               |
-| `--json`                   | Output results as JSON                                                 |
-| `--help`                   | Show this message and exit                                             |
+| Option                         | Description                                                            |
+| ------------------------------ | ---------------------------------------------------------------------- |
+| `--crn <CRN>`                  | CRN node hash, unique fragment, or URL (overrides scheduler discovery) |
+| `--passphrase-file <PATH>`     | Read the LUKS passphrase from a file                                   |
+| `--min-tcb <COMPONENTS>`       | Lower or raise the TCB floor, e.g. `microcode=72`                      |
+| `--accept-outdated-tcb`        | Acknowledge a TCB below the network floor (testing only)               |
+| `--expected-measurement <HEX>` | Override the expected launch measurement                               |
+| `--json`                       | Output results as JSON                                                 |
+| `--help`                       | Show this message and exit                                             |
 
 ```bash
 # Unlock after start

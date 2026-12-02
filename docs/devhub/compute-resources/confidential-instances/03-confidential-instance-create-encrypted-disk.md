@@ -5,7 +5,7 @@ This guide walks you through the process of creating an encrypted virtual machin
 ::: warning Legacy full-disk flow
 Steps 1–9 describe the legacy full-disk image flow: a partitioned image with GRUB, an initramfs, and an encrypted OS partition. It is used by the legacy AMD SEV workflow.
 
-The current SEV-SNP `aleph instance create --encrypt-rootfs` flow works differently: it encrypts a plain **ext4 rootfs**, and the measured runtime chroots into it. See [SEV-SNP encrypted rootfs](#sev-snp-encrypted-rootfs-cli-0-22) below.
+The current SEV-SNP `aleph instance create --encrypt-rootfs` flow works differently: it encrypts a plain **ext4 rootfs**, and the measured runtime chroots into it. See [SEV-SNP encrypted rootfs](#sev-snp-encrypted-rootfs) below.
 :::
 
 ## Overview
@@ -174,7 +174,7 @@ aleph file list
 
 Look for your file in the output and note the ItemHash.
 
-## SEV-SNP Encrypted Rootfs (CLI 0.22+)
+## SEV-SNP Encrypted Rootfs
 
 The current `aleph instance create --encrypt-rootfs` flow encrypts a plain ext4
 rootfs, uploads the LUKS2 container, and injects the passphrase after attestation.
@@ -206,8 +206,8 @@ mkdir -p /run/sshd
 exec /usr/sbin/sshd -D -e
 ```
 
-Cloud images usually do not ship SSH host keys; `ssh-keygen -A` generates any
-missing host keys before `sshd` starts.
+Fresh Debian/Ubuntu rootfs images, including debootstrap ones, do not have SSH
+host keys; `ssh-keygen -A` generates any missing keys before `sshd` starts.
 
 ### Build the Plain ext4 Rootfs
 
@@ -278,7 +278,7 @@ aleph instance create <name> \
 For a confidential GPU instance, use the `--confidential-gpu blackwell` and
 `--confidential-gpu-model 10de:2bb5` flags with the `snp-gpu-1.1` runtime. The
 full copy-pasteable command is in the
-[SEV-SNP deployment guide](/devhub/compute-resources/confidential-instances/04-confidential-instance-deploy#sev-snp-confidential-instance-cli-0-22).
+[SEV-SNP deployment guide](/devhub/compute-resources/confidential-instances/04-confidential-instance-deploy#sev-snp-confidential-instance).
 
 `--crn-hash` is the create-time placement flag and takes a node hash. On
 `instance start` and `instance unlock`, `--crn` targets the CRN and accepts a
@@ -293,8 +293,29 @@ CUDA or `nvidia-smi`.
 
 The CCN upload endpoint may reject files larger than its IPFS limit (currently
 around 1 GiB on the official CCN). For larger images, pre-encrypt the rootfs as
-LUKS2, upload the `.luks` file to IPFS, and pin it. Upload it with your own
-Kubo node:
+LUKS2 with the same layout as `--encrypt-rootfs` (plain image rounded up to MiB
+plus 64 MiB):
+
+```bash
+PLAIN=./debian13-rootfs.ext4
+LUKS=./debian13-rootfs.luks
+PASS=./luks-passphrase
+PLAIN_MIB=$(( ($(stat -c%s "$PLAIN") + 1048575) / 1048576 ))
+LUKS_MIB=$((PLAIN_MIB + 64))
+truncate -s "${LUKS_MIB}M" "$LUKS"
+LOOP=$(sudo losetup --find --show "$LUKS")
+printf '%s' "$(cat "$PASS")" |
+  sudo cryptsetup luksFormat --type luks2 --batch-mode "$LOOP" -
+printf '%s' "$(cat "$PASS")" |
+  sudo cryptsetup luksOpen "$LOOP" aleph-rootfs -
+sudo dd if="$PLAIN" of=/dev/mapper/aleph-rootfs bs=4M conv=fsync
+sudo e2fsck -fp /dev/mapper/aleph-rootfs
+sudo resize2fs /dev/mapper/aleph-rootfs
+sudo cryptsetup close aleph-rootfs
+sudo losetup -d "$LOOP"
+```
+
+Upload the `.luks` file to IPFS and pin it. Use your own Kubo node:
 
 ```bash
 ipfs add --cid-version 1 ./debian13-rootfs.luks
@@ -330,6 +351,6 @@ registered your encrypted disk image, you can proceed to
 on Aleph Cloud.
 
 If you used the SEV-SNP `--encrypt-rootfs` flow, continue with the
-[SEV-SNP deployment steps](/devhub/compute-resources/confidential-instances/04-confidential-instance-deploy#sev-snp-confidential-instance-cli-0-22).
+[SEV-SNP deployment steps](/devhub/compute-resources/confidential-instances/04-confidential-instance-deploy#sev-snp-confidential-instance).
 
 If you encounter any issues during this process, refer to our [troubleshooting guide](/devhub/compute-resources/confidential-instances/05-confidential-instance-troubleshooting).
