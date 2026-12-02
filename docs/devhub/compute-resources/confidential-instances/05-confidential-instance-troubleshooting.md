@@ -123,6 +123,14 @@ process, not as PID 1; standard systemd cannot run there and exits immediately.
 Replace the systemd init with a foreground init that starts your service and
 stays in the foreground.
 
+::: tip Persistence
+Mounting `devpts` or changing the guest at runtime does not update the uploaded
+image hash. Put the change in `/sbin/init`; a host-persistent rootfs keeps it
+for that instance, but a new instance or reinstall from the same image returns
+to the original init. Rebuild and re-upload the image to make the fix permanent
+for future deployments.
+:::
+
 ### SEV-SNP TCB Below the Required Floor
 
 If `aleph instance unlock` fails with:

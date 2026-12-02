@@ -273,15 +273,32 @@ aleph instance unlock [OPTIONS] <VM_ID>
 
 #### Options
 
-| Option                         | Description                                                            |
-| ------------------------------ | ---------------------------------------------------------------------- |
-| `--crn <CRN>`                  | CRN node hash, unique fragment, or URL (overrides scheduler discovery) |
-| `--passphrase-file <PATH>`     | Read the LUKS passphrase from a file                                   |
-| `--min-tcb <COMPONENTS>`       | Lower or raise the TCB floor, e.g. `microcode=72`                      |
-| `--accept-outdated-tcb`        | Acknowledge a TCB below the network floor (testing only)               |
-| `--expected-measurement <HEX>` | Override the expected launch measurement                               |
-| `--json`                       | Output results as JSON                                                 |
-| `--help`                       | Show this message and exit                                             |
+| Option                         | Description                                                                 |
+| ------------------------------ | --------------------------------------------------------------------------- |
+| `--crn <CRN>`                  | CRN node hash, unique fragment, or URL (overrides scheduler discovery)      |
+| `--url <URL>`                  | Attested endpoint URL override (skips scheduler discovery)                  |
+| `--passphrase-file <PATH>`     | Read the LUKS passphrase from a file                                        |
+| `--expected-measurement <HEX>` | Override the expected launch measurement                                    |
+| `--amd-product <PRODUCT>`      | AMD product line for the certificate chain [default: Genoa]                 |
+| `--min-tcb <COMPONENTS>`       | Lower or raise the TCB floor, e.g. `microcode=72`                           |
+| `--accept-outdated-tcb`        | Acknowledge a TCB below the network floor (testing only)                    |
+| `--require-platform <BITS>`    | Require host posture bits such as `smt-off`, `tsme`, or `ciphertext-hiding` |
+| `--min-gpu-driver <VERSION>`   | Minimum NVIDIA driver version for confidential GPU instances                |
+| `--accept-outdated-gpu-driver` | Accept a GPU driver below the network floor (testing only)                  |
+| `--secret <KEY=VALUE>`         | Inject an extra secret; `luks_passphrase` is rejected here                  |
+| `--account <ACCOUNT>`          | Named account (defaults to the active account)                              |
+| `--private-key <KEY>`          | Hex-encoded private key (or set `ALEPH_PRIVATE_KEY`)                        |
+| `--chain <CHAIN>`              | Signing chain (required with `--private-key`)                               |
+| `--json`                       | Output results as JSON                                                      |
+| `--help`                       | Show this message and exit                                                  |
+
+`--secret` values are placed under `/tmp/secrets` in the guest. The LUKS
+passphrase must come from `--passphrase-file`, `$ALEPH_LUKS_PASSPHRASE`, or the
+interactive prompt; it cannot be passed as `--secret`.
+
+For confidential GPU instances, unlock also checks the NVIDIA driver floor.
+Prefer a node with a current driver; `--min-gpu-driver` and
+`--accept-outdated-gpu-driver` are testing-only downgrades.
 
 ```bash
 # Unlock after start

@@ -201,6 +201,9 @@ A minimal foreground init for an SSH-only test looks like this:
 ```sh
 #!/bin/sh
 # /sbin/init inside the encrypted rootfs
+mkdir -p /dev/pts
+mount -t devpts devpts /dev/pts 2>/dev/null || true
+[ -e /dev/ptmx ] || ln -s pts/ptmx /dev/ptmx
 ssh-keygen -A
 mkdir -p /run/sshd
 exec /usr/sbin/sshd -D -e
@@ -208,6 +211,16 @@ exec /usr/sbin/sshd -D -e
 
 Fresh Debian/Ubuntu rootfs images, including debootstrap ones, do not have SSH
 host keys; `ssh-keygen -A` generates any missing keys before `sshd` starts.
+The `devpts` mount is required for interactive SSH sessions; without it,
+`sshd` reports `PTY allocation request failed`.
+
+::: warning Image changes vs. running guest
+The INSTANCE message points to an immutable image hash. Mounting `devpts` in a
+running guest only fixes the current boot; it does not change the image. Write
+the fix into `/sbin/init`. If the instance rootfs is host-persistent, that edit
+persists for that instance, but new instances and reinstalls still use the
+original image. Rebuild and re-upload the image for future deployments.
+:::
 
 ### Build the Plain ext4 Rootfs
 
@@ -238,6 +251,9 @@ Replace the distribution init with the foreground init:
 sudo rm -f /mnt/rootfs/sbin/init
 sudo tee /mnt/rootfs/sbin/init >/dev/null <<'EOF'
 #!/bin/sh
+mkdir -p /dev/pts
+mount -t devpts devpts /dev/pts 2>/dev/null || true
+[ -e /dev/ptmx ] || ln -s pts/ptmx /dev/ptmx
 ssh-keygen -A
 mkdir -p /run/sshd
 exec /usr/sbin/sshd -D -e
@@ -253,10 +269,14 @@ sudo mkfs.ext4 -F -L debian13-rootfs -d /mnt/rootfs ./debian13-rootfs.ext4
 sudo e2fsck -f ./debian13-rootfs.ext4
 ```
 
-For `--encrypt-rootfs`, the runtime cannot write into the opaque encrypted
-image, so the key that actually authenticates is the one baked into
-`/root/.ssh/authorized_keys` above. `--ssh-pubkey-file` is still required by the
-CLI and INSTANCE schema; pass the same key to both places.
+The CLI requires at least one SSH key on the INSTANCE message: pass
+`--ssh-pubkey-file`, `--ssh-key`, or have at least one key registered with
+`aleph account ssh-key`; if none are available, creation fails.
+
+For SNP instances the CRN ignores message-borne `authorized_keys` as
+unmeasured host input. The key that actually authenticates is the one baked
+into `/root/.ssh/authorized_keys` above, so pass the same key through the
+message flags to satisfy the CLI and bake it into the rootfs.
 
 The runtime provides `/proc`, `/sys`, `/dev`, and a secrets directory inside
 the chroot. Injected secrets are available under `/tmp/secrets`; the LUKS
