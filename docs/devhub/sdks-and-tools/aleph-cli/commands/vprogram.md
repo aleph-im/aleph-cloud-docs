@@ -25,23 +25,23 @@ aleph vprogram [OPTIONS] COMMAND [ARGS]...
 
 ### Key Commands
 
-| Command  | Description                                                              |
-| -------- | ------------------------------------------------------------------------ |
-| `create` | Build, measure and publish a verifiable program                          |
-| `list`   | List V-PROGRAMs owned by an address, with scheduler status and endpoint  |
-| `show`   | Show a published V-PROGRAM plus its CRN's live status                    |
-| `call`   | Make an attested HTTP call to a running V-PROGRAM                        |
-| `delete` | Forget a V-PROGRAM (the scheduler tears the VM down on its own)          |
+| Command  | Description                                                             |
+| -------- | ----------------------------------------------------------------------- |
+| `create` | Build, measure and publish a verifiable program                         |
+| `list`   | List V-PROGRAMs owned by an address, with scheduler status and endpoint |
+| `show`   | Show a published V-PROGRAM plus its CRN's live status                   |
+| `call`   | Make an attested HTTP call to a running V-PROGRAM                       |
+| `delete` | Forget a V-PROGRAM (the scheduler tears the VM down on its own)         |
 
 ## Prerequisites
 
 `vprogram create` shells out to a few host tools to build and hash the workload image. Install them before you start:
 
-| Tool                  | Package (Debian/Ubuntu) | Needed for                                    |
-| --------------------- | ----------------------- | --------------------------------------------- |
-| `veritysetup`         | `cryptsetup-bin`        | Every create (dm-verity hash tree of images)  |
-| `mkfs.ext4`           | `e2fsprogs`             | `--compose` (building the workload image)     |
-| `podman` or `docker`  | `podman`                | `--compose` (pulling and saving images)       |
+| Tool                 | Package (Debian/Ubuntu) | Needed for                                   |
+| -------------------- | ----------------------- | -------------------------------------------- |
+| `veritysetup`        | `cryptsetup-bin`        | Every create (dm-verity hash tree of images) |
+| `mkfs.ext4`          | `e2fsprogs`             | `--compose` (building the workload image)    |
+| `podman` or `docker` | `podman`                | `--compose` (pulling and saving images)      |
 
 `podman` is preferred when both are present. The `--workload` path (a prebuilt ext4 image) only needs `veritysetup`.
 
@@ -65,33 +65,33 @@ aleph vprogram create [OPTIONS] <NAME>
 
 #### Arguments
 
-| Argument | Description                                                        |
-| -------- | ------------------------------------------------------------------ |
+| Argument | Description                                                         |
+| -------- | ------------------------------------------------------------------- |
 | `NAME`   | Friendly name (stored in `metadata.name`, shown by `vprogram list`) |
 
 #### Options
 
-| Option                              | Description                                                                                                                                               |
-| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--compose <COMPOSE_FILE>`          | Build the workload from a Docker Compose file (see [Compose subset](#the-compose-subset)). Exactly one of `--compose` / `--workload` is required        |
-| `--workload <PATH>`                 | Prebuilt workload ext4 image. Exactly one of `--compose` / `--workload` is required                                                                       |
-| `--image-archive <IMAGE=PATH>`      | Use a local image archive instead of pulling `IMAGE` (must match the compose file's `image:` exactly). Repeatable; requires `--compose`                  |
-| `--runtime <RUNTIME>`               | Runtime bundle: a contract (`aleph.compose/1`, `aleph.exec/1`), a runtime name (`compose`, `exec`) or the item hash of a runtime manifest. Defaults to the current runtime for the workload model |
-| `--volume <PATH>`                   | Extra read-only data volume image. Repeatable (max 8); each one is verity-bound into the attested TCB in flag order                                        |
-| `--vcpus <N>`                       | Number of virtual CPUs [default: 1]. Part of the measurement                                                                                               |
-| `--memory <MIB>`                    | Memory in MiB [default: 2048]                                                                                                                             |
-| `--no-internet`                     | Disable guest internet access (enabled by default)                                                                                                        |
-| `--policy <POLICY>`                 | SEV-SNP 64-bit guest policy, decimal or `0x`-hex [default: `0x30000`]                                                                                     |
-| `--allow-debug`                     | Allow the DEBUG bit (19) in the policy. The host can then read guest memory: the deployment is NOT confidential. Required to publish such a policy         |
-| `--crn-hash <HASH>`                 | Pin the V-PROGRAM to a specific compute node                                                                                                              |
-| `--wait [SECS]`                     | After submitting, poll until the VM is reachable and print its attested endpoint (default timeout 300 s)                                                  |
-| `--channel <CHANNEL>`               | Channel name                                                                                                                                              |
-| `--on-behalf-of <ADDR>`             | Sign on behalf of another address (requires authorization)                                                                                                |
-| `--account <ACCOUNT>`               | Named account (defaults to the active account)                                                                                                            |
-| `--private-key <KEY>`               | Hex-encoded private key (or set `ALEPH_PRIVATE_KEY`)                                                                                                     |
-| `--chain <CHAIN>`                   | Signing chain (required with `--private-key`)                                                                                                             |
-| `--dry-run`                         | Build and sign the message but don't submit it                                                                                                            |
-| `--help`                            | Show this message and exit                                                                                                                                |
+| Option                         | Description                                                                                                                                                                                       |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--compose <COMPOSE_FILE>`     | Build the workload from a Docker Compose file (see [Compose subset](#the-compose-subset)). Exactly one of `--compose` / `--workload` is required                                                  |
+| `--workload <PATH>`            | Prebuilt workload ext4 image. Exactly one of `--compose` / `--workload` is required                                                                                                               |
+| `--image-archive <IMAGE=PATH>` | Use a local image archive instead of pulling `IMAGE` (must match the compose file's `image:` exactly). Repeatable; requires `--compose`                                                           |
+| `--runtime <RUNTIME>`          | Runtime bundle: a contract (`aleph.compose/1`, `aleph.exec/1`), a runtime name (`compose`, `exec`) or the item hash of a runtime manifest. Defaults to the current runtime for the workload model |
+| `--volume <PATH>`              | Extra read-only data volume image. Repeatable (max 8); each one is verity-bound into the attested TCB in flag order                                                                               |
+| `--vcpus <N>`                  | Number of virtual CPUs [default: 1]. Part of the measurement                                                                                                                                      |
+| `--memory <MIB>`               | Memory in MiB [default: 2048]                                                                                                                                                                     |
+| `--no-internet`                | Disable guest internet access (enabled by default)                                                                                                                                                |
+| `--policy <POLICY>`            | SEV-SNP 64-bit guest policy, decimal or `0x`-hex [default: `0x30000`]                                                                                                                             |
+| `--allow-debug`                | Allow the DEBUG bit (19) in the policy. The host can then read guest memory: the deployment is NOT confidential. Required to publish such a policy                                                |
+| `--crn-hash <HASH>`            | Pin the V-PROGRAM to a specific compute node                                                                                                                                                      |
+| `--wait [SECS]`                | After submitting, poll until the VM is reachable and print its attested endpoint (default timeout 300 s)                                                                                          |
+| `--channel <CHANNEL>`          | Channel name                                                                                                                                                                                      |
+| `--on-behalf-of <ADDR>`        | Sign on behalf of another address (requires authorization)                                                                                                                                        |
+| `--account <ACCOUNT>`          | Named account (defaults to the active account)                                                                                                                                                    |
+| `--private-key <KEY>`          | Hex-encoded private key (or set `ALEPH_PRIVATE_KEY`)                                                                                                                                              |
+| `--chain <CHAIN>`              | Signing chain (required with `--private-key`)                                                                                                                                                     |
+| `--dry-run`                    | Build and sign the message but don't submit it                                                                                                                                                    |
+| `--help`                       | Show this message and exit                                                                                                                                                                        |
 
 ### From a Compose file
 
@@ -102,7 +102,7 @@ services:
   whoami:
     image: docker.io/traefik/whoami:v1.10.2
     network_mode: host
-    command: ["--port", "8080"]
+    command: ['--port', '8080']
     environment:
       WHOAMI_NAME: vprogram-demo
     tmpfs:
@@ -152,14 +152,14 @@ The runtime implements the `aleph.compose/1` contract, a deliberately small subs
 
 Anything else is rejected at validation time, before any image is pulled or any message is signed:
 
-| Key                              | Why it is rejected                                                                                 |
-| -------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `ports`                          | The guest exposes exactly one attested endpoint (proxy to `127.0.0.1:8080`); no direct publishing |
-| `volumes` (top-level or service) | No persistent volumes in v1; use `tmpfs:` for scratch space, or `--volume` for read-only data     |
-| `build`                          | Nothing can be built in-guest; reference a prebuilt image                                          |
-| `secrets`, `env_file`, `configs` | There is no unmeasured input channel; everything would be public and measured                      |
-| `networks`                       | Stacks run with `network_mode: host`                                                               |
-| `privileged`, `devices`, `cap_add` | Not available in the guest                                                                       |
+| Key                                | Why it is rejected                                                                                |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `ports`                            | The guest exposes exactly one attested endpoint (proxy to `127.0.0.1:8080`); no direct publishing |
+| `volumes` (top-level or service)   | No persistent volumes in v1; use `tmpfs:` for scratch space, or `--volume` for read-only data     |
+| `build`                            | Nothing can be built in-guest; reference a prebuilt image                                         |
+| `secrets`, `env_file`, `configs`   | There is no unmeasured input channel; everything would be public and measured                     |
+| `networks`                         | Stacks run with `network_mode: host`                                                              |
+| `privileged`, `devices`, `cap_add` | Not available in the guest                                                                        |
 
 ### From a prebuilt image
 
@@ -189,6 +189,13 @@ aleph vprogram create whoami --compose ./docker-compose.yml --runtime 7a3f...e91
 
 The runtime must match the workload model: a `--compose` deploy needs a runtime whose manifest declares `workload.contract: "aleph.compose/1"`.
 
+### TEE platforms
+
+The runtime manifest also declares its TEE platform. Most current runtimes target
+AMD SEV-SNP; the catalogue includes an Intel TDX runtime (`tdx-1.0`). TDX
+runtimes do not support confidential GPUs: use an SEV-SNP GPU runtime for a GPU
+workload.
+
 ## Listing Verifiable Programs
 
 List the V-PROGRAMs sent by or owned by an address, merged with the scheduler's placement status and, for placed VMs, the attested endpoint discovered from the allocated node.
@@ -201,11 +208,11 @@ aleph vprogram list [OPTIONS]
 
 #### Options
 
-| Option              | Description                                                                 |
-| ------------------- | --------------------------------------------------------------------------- |
-| `--address <ADDR>`  | Hex address or local account name (defaults to the active account)          |
-| `--json`            | Output results as JSON                                                      |
-| `--help`            | Show this message and exit                                                  |
+| Option             | Description                                                        |
+| ------------------ | ------------------------------------------------------------------ |
+| `--address <ADDR>` | Hex address or local account name (defaults to the active account) |
+| `--json`           | Output results as JSON                                             |
+| `--help`           | Show this message and exit                                         |
 
 ```bash
 # List your V-PROGRAMs
@@ -259,28 +266,28 @@ aleph vprogram call [OPTIONS] <ITEM_HASH> <PATH>
 
 #### Arguments
 
-| Argument    | Description                                                     |
-| ----------- | --------------------------------------------------------------- |
-| `ITEM_HASH` | V-PROGRAM item hash or unique prefix                            |
-| `PATH`      | HTTP path to request on the guest, e.g. `/api`                  |
+| Argument    | Description                                    |
+| ----------- | ---------------------------------------------- |
+| `ITEM_HASH` | V-PROGRAM item hash or unique prefix           |
+| `PATH`      | HTTP path to request on the guest, e.g. `/api` |
 
 #### Options
 
-| Option                             | Description                                                                                                                   |
-| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `-X, --request <METHOD>`           | HTTP method [default: GET]                                                                                                    |
-| `-d, --data <BODY>`                | Request body, sent as-is                                                                                                      |
-| `-H, --header <"Key: Value">`      | Extra request header (repeatable)                                                                                             |
-| `--url <URL>`                      | Call this URL directly instead of discovering the endpoint via the scheduler and CRN                                          |
-| `--expected-measurement <HEX>`     | Override the measurement(s) pinned on the message                                                                             |
-| `--amd-product <PRODUCT>`          | AMD product line for the certificate chain [default: Genoa]                                                                   |
-| `--min-tcb <COMPONENTS>`           | Raise the minimum TCB, e.g. `snp=9,microcode=15` (components: `fmc`, `bootloader`, `tee`, `snp`, `microcode`)                 |
-| `--accept-outdated-tcb`            | Acknowledge a `--min-tcb` that lowers a component below the network floor                                                     |
-| `--allow-stale-attestation`        | Skip the fresh-nonce liveness challenge (a key stolen from a past instance would not be detected)                             |
-| `--require-platform <BITS>`        | Require host posture bits: `smt-off`, `tsme`, `rapl-off`, `ciphertext-hiding`, `alias-check` (repeatable or comma-separated) |
-| `-v, --verbose`                    | Also print the verified evidence on stderr (measurement, policy, launch TCB, platform posture)                                 |
-| `--json`                           | Single JSON document on stdout with status, body and the full verified evidence                                                |
-| `--help`                           | Show this message and exit                                                                                                    |
+| Option                         | Description                                                                                                                  |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| `-X, --request <METHOD>`       | HTTP method [default: GET]                                                                                                   |
+| `-d, --data <BODY>`            | Request body, sent as-is                                                                                                     |
+| `-H, --header <"Key: Value">`  | Extra request header (repeatable)                                                                                            |
+| `--url <URL>`                  | Call this URL directly instead of discovering the endpoint via the scheduler and CRN                                         |
+| `--expected-measurement <HEX>` | Override the measurement(s) pinned on the message                                                                            |
+| `--amd-product <PRODUCT>`      | AMD product line for the certificate chain [default: Genoa]                                                                  |
+| `--min-tcb <COMPONENTS>`       | Raise the minimum TCB, e.g. `snp=9,microcode=15` (components: `fmc`, `bootloader`, `tee`, `snp`, `microcode`)                |
+| `--accept-outdated-tcb`        | Acknowledge a `--min-tcb` that lowers a component below the network floor                                                    |
+| `--allow-stale-attestation`    | Skip the fresh-nonce liveness challenge (a key stolen from a past instance would not be detected)                            |
+| `--require-platform <BITS>`    | Require host posture bits: `smt-off`, `tsme`, `rapl-off`, `ciphertext-hiding`, `alias-check` (repeatable or comma-separated) |
+| `-v, --verbose`                | Also print the verified evidence on stderr (measurement, policy, launch TCB, platform posture)                               |
+| `--json`                       | Single JSON document on stdout with status, body and the full verified evidence                                              |
+| `--help`                       | Show this message and exit                                                                                                   |
 
 The response body goes to stdout verbatim, so you can pipe it like `curl`. stderr gets an `Attestation: verified (...)` line listing the checks that passed and the `HTTP <status>` line.
 
@@ -316,15 +323,15 @@ aleph vprogram delete [OPTIONS] <ITEM_HASH>
 
 #### Options
 
-| Option               | Description                                                              |
-| -------------------- | ------------------------------------------------------------------------ |
-| `--reason <REASON>`  | Reason recorded on the FORGET message [default: "User deletion"]         |
-| `-y, --yes`          | Skip the confirmation prompt                                             |
-| `--account <NAME>`   | Named account (defaults to the active account)                           |
-| `--private-key <K>`  | Hex-encoded private key                                                  |
-| `--chain <CHAIN>`    | Signing chain (required with `--private-key`)                            |
-| `--dry-run`          | Build and sign the message but don't submit it                           |
-| `--help`             | Show this message and exit                                               |
+| Option              | Description                                                      |
+| ------------------- | ---------------------------------------------------------------- |
+| `--reason <REASON>` | Reason recorded on the FORGET message [default: "User deletion"] |
+| `-y, --yes`         | Skip the confirmation prompt                                     |
+| `--account <NAME>`  | Named account (defaults to the active account)                   |
+| `--private-key <K>` | Hex-encoded private key                                          |
+| `--chain <CHAIN>`   | Signing chain (required with `--private-key`)                    |
+| `--dry-run`         | Build and sign the message but don't submit it                   |
+| `--help`            | Show this message and exit                                       |
 
 ```bash
 # Delete a V-PROGRAM

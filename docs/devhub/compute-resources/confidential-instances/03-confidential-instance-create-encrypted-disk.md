@@ -2,6 +2,12 @@
 
 This guide walks you through the process of creating an encrypted virtual machine disk image for confidential computing on Aleph Cloud. The encrypted disk ensures that even the compute resource node running your instance cannot access, read, or modify its content.
 
+::: warning Legacy full-disk flow
+Steps 1–9 describe the legacy full-disk image flow: a partitioned image with GRUB, an initramfs, and an encrypted OS partition. It is used by the legacy AMD SEV workflow.
+
+The current SEV-SNP `aleph instance create --encrypt-rootfs` flow works differently: it encrypts a plain **ext4 rootfs**, and the measured runtime chroots into it. See [SEV-SNP encrypted rootfs](#sev-snp-encrypted-rootfs) below.
+:::
+
 ## Overview
 
 The process involves:
@@ -168,8 +174,203 @@ aleph file list
 
 Look for your file in the output and note the ItemHash.
 
+## SEV-SNP Encrypted Rootfs
+
+The current `aleph instance create --encrypt-rootfs` flow encrypts a plain ext4
+rootfs, uploads the LUKS2 container, and injects the passphrase after attestation.
+It does not create a full boot disk: the measured runtime mounts the rootfs,
+chroots into it, and starts its `/sbin/init`.
+
+::: danger The rootfs init must stay in the foreground
+The runtime starts `/sbin/init` from the rootfs as a child process, not as PID 1.
+The init must stay in the foreground. Standard systemd cannot run in this
+environment: a Debian or Ubuntu `/sbin/init` that points to systemd exits
+immediately and the VM powers off with:
+
+```text
+init: starting /sbin/init from rootfs
+init: /sbin/init exited; powering off
+```
+
+Do not use a stock systemd cloud image as the `--encrypt-rootfs` source. Use a
+foreground init that starts the service the VM should run.
+:::
+
+A minimal foreground init for an SSH-only test looks like this:
+
+```sh
+#!/bin/sh
+# /sbin/init inside the encrypted rootfs
+mkdir -p /dev/pts
+mount -t devpts devpts /dev/pts 2>/dev/null || true
+[ -e /dev/ptmx ] || ln -s pts/ptmx /dev/ptmx
+ssh-keygen -A
+mkdir -p /run/sshd
+exec /usr/sbin/sshd -D -e
+```
+
+Fresh Debian/Ubuntu rootfs images, including debootstrap ones, do not have SSH
+host keys; `ssh-keygen -A` generates any missing keys before `sshd` starts.
+The `devpts` mount is required for interactive SSH sessions; without it,
+`sshd` reports `PTY allocation request failed`.
+
+::: warning Image changes vs. running guest
+The INSTANCE message points to an immutable image hash. Mounting `devpts` in a
+running guest only fixes the current boot; it does not change the image. Write
+the fix into `/sbin/init`. If the instance rootfs is host-persistent, that edit
+persists for that instance, but new instances and reinstalls still use the
+original image. Rebuild and re-upload the image for future deployments.
+:::
+
+### Build the Plain ext4 Rootfs
+
+The input for `--encrypt-rootfs` is a plain ext4 filesystem, not a partitioned
+disk. A minimal Debian 13 rootfs can be built with `debootstrap`:
+
+```bash
+sudo apt-get install debootstrap e2fsprogs
+sudo debootstrap --variant=minbase \
+  --include=openssh-server,ca-certificates,iproute2 \
+  trixie /mnt/rootfs http://deb.debian.org/debian
+```
+
+For Debian 12, use `bookworm` instead of `trixie`.
+
+Install the SSH public key that should be able to log in:
+
+```bash
+sudo mkdir -p /mnt/rootfs/root/.ssh
+sudo cp ~/.ssh/id_ed25519.pub /mnt/rootfs/root/.ssh/authorized_keys
+sudo chmod 700 /mnt/rootfs/root/.ssh
+sudo chmod 600 /mnt/rootfs/root/.ssh/authorized_keys
+```
+
+Replace the distribution init with the foreground init:
+
+```bash
+sudo rm -f /mnt/rootfs/sbin/init
+sudo tee /mnt/rootfs/sbin/init >/dev/null <<'EOF'
+#!/bin/sh
+mkdir -p /dev/pts
+mount -t devpts devpts /dev/pts 2>/dev/null || true
+[ -e /dev/ptmx ] || ln -s pts/ptmx /dev/ptmx
+ssh-keygen -A
+mkdir -p /run/sshd
+exec /usr/sbin/sshd -D -e
+EOF
+sudo chmod 755 /mnt/rootfs/sbin/init
+```
+
+Create the ext4 image:
+
+```bash
+sudo truncate -s 10G ./debian13-rootfs.ext4
+sudo mkfs.ext4 -F -L debian13-rootfs -d /mnt/rootfs ./debian13-rootfs.ext4
+sudo e2fsck -f ./debian13-rootfs.ext4
+```
+
+The CLI requires at least one SSH key on the INSTANCE message: pass
+`--ssh-pubkey-file`, `--ssh-key`, or have at least one key registered with
+`aleph account ssh-key`; if none are available, creation fails.
+
+For SNP instances the CRN ignores message-borne `authorized_keys` as
+unmeasured host input. The key that actually authenticates is the one baked
+into `/root/.ssh/authorized_keys` above, so pass the same key through the
+message flags to satisfy the CLI and bake it into the rootfs.
+
+The runtime provides `/proc`, `/sys`, `/dev`, and a secrets directory inside
+the chroot. Injected secrets are available under `/tmp/secrets`; the LUKS
+passphrase is consumed as `/tmp/secrets/luks_passphrase`.
+
+Create the encrypted instance:
+
+```bash
+aleph instance create <name> \
+  --encrypt-rootfs ./debian13-rootfs.ext4 \
+  --passphrase-file ./luks-passphrase \
+  --confidential --tee sev-snp \
+  --runtime snp-1.2 \
+  --size 4vcpu-8gb \
+  --crn-hash <CRN_HASH> \
+  --ssh-pubkey-file ~/.ssh/id_ed25519.pub
+```
+
+For a confidential GPU instance, use the `--confidential-gpu blackwell` and
+`--confidential-gpu-model 10de:2bb5` flags with the `snp-gpu-1.1` runtime. The
+full copy-pasteable command is in the
+[SEV-SNP deployment guide](/devhub/compute-resources/confidential-instances/04-confidential-instance-deploy#sev-snp-confidential-instance).
+
+`--crn-hash` is the create-time placement flag and takes a node hash. On
+`instance start` and `instance unlock`, `--crn` targets the CRN and accepts a
+node hash or a CRN URL.
+
+::: info GPU driver compatibility
+The `snp-gpu-1.1` runtime advertises NVIDIA driver `595.71.05`. A userspace
+driver from an older distribution release may not match the runtime's kernel
+driver. Confirm the userspace NVIDIA version in the rootfs before relying on
+CUDA or `nvidia-smi`.
+:::
+
+The CCN upload endpoint may reject files larger than its IPFS limit (currently
+around 1 GiB on the official CCN). For larger images, pre-encrypt the rootfs as
+LUKS2 with the same layout as `--encrypt-rootfs` (plain image rounded up to MiB
+plus 64 MiB):
+
+```bash
+PLAIN=./debian13-rootfs.ext4
+LUKS=./debian13-rootfs.luks
+PASS=./luks-passphrase
+PLAIN_MIB=$(( ($(stat -c%s "$PLAIN") + 1048575) / 1048576 ))
+LUKS_MIB=$((PLAIN_MIB + 64))
+truncate -s "${LUKS_MIB}M" "$LUKS"
+LOOP=$(sudo losetup --find --show "$LUKS")
+printf '%s' "$(cat "$PASS")" |
+  sudo cryptsetup luksFormat --type luks2 --batch-mode "$LOOP" -
+printf '%s' "$(cat "$PASS")" |
+  sudo cryptsetup luksOpen "$LOOP" aleph-rootfs -
+sudo dd if="$PLAIN" of=/dev/mapper/aleph-rootfs bs=4M conv=fsync
+sudo e2fsck -fp /dev/mapper/aleph-rootfs
+sudo resize2fs /dev/mapper/aleph-rootfs
+sudo cryptsetup close aleph-rootfs
+sudo losetup -d "$LOOP"
+```
+
+Upload the `.luks` file to IPFS and pin it. Use your own Kubo node:
+
+```bash
+ipfs add --cid-version 1 ./debian13-rootfs.luks
+```
+
+or through an IPFS HTTP endpoint:
+
+```bash
+curl -L -X POST -F file=@./debian13-rootfs.luks \
+  "http://ipfs-2.aleph.im/api/v0/add"
+```
+
+Then pin the returned CID:
+
+```bash
+aleph file pin <CID>
+```
+
+The command prints the STORE item hash; if it does not, run `aleph file list`
+and use the matching item hash. Create the instance with `--image
+<STORE_ITEM_HASH>` instead of `--encrypt-rootfs`. The `--image` path does not
+encrypt the image; it must already be the LUKS2 container expected by the
+runtime.
+
+After the instance is created, see [Deploying a Confidential Instance](/devhub/compute-resources/confidential-instances/04-confidential-instance-deploy)
+for the `start` and `unlock` steps.
+
 ## Next Steps
 
-Now that you have created and registered your encrypted disk image, you can proceed to [creating a confidential instance](/devhub/compute-resources/confidential-instances/04-confidential-instance-deploy) on Aleph Cloud.
+If you followed the legacy full-disk flow above, now that you have created and
+registered your encrypted disk image, you can proceed to
+[creating a confidential instance](/devhub/compute-resources/confidential-instances/04-confidential-instance-deploy)
+on Aleph Cloud.
+
+If you used the SEV-SNP `--encrypt-rootfs` flow, continue with the
+[SEV-SNP deployment steps](/devhub/compute-resources/confidential-instances/04-confidential-instance-deploy#sev-snp-confidential-instance).
 
 If you encounter any issues during this process, refer to our [troubleshooting guide](/devhub/compute-resources/confidential-instances/05-confidential-instance-troubleshooting).
