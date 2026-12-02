@@ -201,13 +201,66 @@ A minimal foreground init for an SSH-only test looks like this:
 ```sh
 #!/bin/sh
 # /sbin/init inside the encrypted rootfs
+ssh-keygen -A
 mkdir -p /run/sshd
 exec /usr/sbin/sshd -D -e
 ```
 
-The SSH public keys must be baked into the rootfs (for example in
-`/root/.ssh/authorized_keys`). The runtime brings up the guest network and
-provides `/proc`, `/sys`, `/dev`, and the secrets directory.
+Cloud images usually do not ship SSH host keys; `ssh-keygen -A` generates any
+missing host keys before `sshd` starts.
+
+### Build the Plain ext4 Rootfs
+
+The input for `--encrypt-rootfs` is a plain ext4 filesystem, not a partitioned
+disk. A minimal Debian 13 rootfs can be built with `debootstrap`:
+
+```bash
+sudo apt-get install debootstrap e2fsprogs
+sudo debootstrap --variant=minbase \
+  --include=openssh-server,ca-certificates,iproute2 \
+  trixie /mnt/rootfs http://deb.debian.org/debian
+```
+
+For Debian 12, use `bookworm` instead of `trixie`.
+
+Install the SSH public key that should be able to log in:
+
+```bash
+sudo mkdir -p /mnt/rootfs/root/.ssh
+sudo cp ~/.ssh/id_ed25519.pub /mnt/rootfs/root/.ssh/authorized_keys
+sudo chmod 700 /mnt/rootfs/root/.ssh
+sudo chmod 600 /mnt/rootfs/root/.ssh/authorized_keys
+```
+
+Replace the distribution init with the foreground init:
+
+```bash
+sudo rm -f /mnt/rootfs/sbin/init
+sudo tee /mnt/rootfs/sbin/init >/dev/null <<'EOF'
+#!/bin/sh
+ssh-keygen -A
+mkdir -p /run/sshd
+exec /usr/sbin/sshd -D -e
+EOF
+sudo chmod 755 /mnt/rootfs/sbin/init
+```
+
+Create the ext4 image:
+
+```bash
+sudo truncate -s 10G ./debian13-rootfs.ext4
+sudo mkfs.ext4 -F -L debian13-rootfs -d /mnt/rootfs ./debian13-rootfs.ext4
+sudo e2fsck -f ./debian13-rootfs.ext4
+```
+
+For `--encrypt-rootfs`, the runtime cannot write into the opaque encrypted
+image, so the key that actually authenticates is the one baked into
+`/root/.ssh/authorized_keys` above. `--ssh-pubkey-file` is still required by the
+CLI and INSTANCE schema; pass the same key to both places.
+
+The runtime provides `/proc`, `/sys`, `/dev`, and a secrets directory inside
+the chroot. Injected secrets are available under `/tmp/secrets`; the LUKS
+passphrase is consumed as `/tmp/secrets/luks_passphrase`.
 
 Create the encrypted instance:
 
@@ -222,20 +275,10 @@ aleph instance create <name> \
   --ssh-pubkey-file ~/.ssh/id_ed25519.pub
 ```
 
-For a confidential GPU instance, use the full command:
-
-```bash
-aleph instance create <name> \
-  --encrypt-rootfs ./debian13-rootfs.ext4 \
-  --passphrase-file ./luks-passphrase \
-  --confidential --tee sev-snp \
-  --confidential-gpu blackwell \
-  --confidential-gpu-model 10de:2bb5 \
-  --runtime snp-gpu-1.1 \
-  --size 4vcpu-8gb \
-  --crn-hash <CRN_HASH> \
-  --ssh-pubkey-file ~/.ssh/id_ed25519.pub
-```
+For a confidential GPU instance, use the `--confidential-gpu blackwell` and
+`--confidential-gpu-model 10de:2bb5` flags with the `snp-gpu-1.1` runtime. The
+full copy-pasteable command is in the
+[SEV-SNP deployment guide](/devhub/compute-resources/confidential-instances/04-confidential-instance-deploy#sev-snp-confidential-instance-cli-0-22).
 
 `--crn-hash` is the create-time placement flag and takes a node hash. On
 `instance start` and `instance unlock`, `--crn` targets the CRN and accepts a
@@ -250,10 +293,31 @@ CUDA or `nvidia-smi`.
 
 The CCN upload endpoint may reject files larger than its IPFS limit (currently
 around 1 GiB on the official CCN). For larger images, pre-encrypt the rootfs as
-LUKS2, upload the `.luks` file to IPFS, pin it with `aleph file pin <CID>`, and
-create the instance with `--image <STORE_ITEM_HASH>` instead of
-`--encrypt-rootfs`. The `--image` path does not encrypt the image; it must
-already be the LUKS2 container expected by the runtime.
+LUKS2, upload the `.luks` file to IPFS, and pin it. Upload it with your own
+Kubo node:
+
+```bash
+ipfs add --cid-version 1 ./debian13-rootfs.luks
+```
+
+or through an IPFS HTTP endpoint:
+
+```bash
+curl -L -X POST -F file=@./debian13-rootfs.luks \
+  "http://ipfs-2.aleph.im/api/v0/add"
+```
+
+Then pin the returned CID:
+
+```bash
+aleph file pin <CID>
+```
+
+The command prints the STORE item hash; if it does not, run `aleph file list`
+and use the matching item hash. Create the instance with `--image
+<STORE_ITEM_HASH>` instead of `--encrypt-rootfs`. The `--image` path does not
+encrypt the image; it must already be the LUKS2 container expected by the
+runtime.
 
 After the instance is created, see [Deploying a Confidential Instance](/devhub/compute-resources/confidential-instances/04-confidential-instance-deploy)
 for the `start` and `unlock` steps.
