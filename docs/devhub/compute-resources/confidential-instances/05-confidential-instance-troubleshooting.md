@@ -2,6 +2,13 @@
 
 This guide provides solutions for common issues you might encounter when working with confidential virtual machines on Aleph Cloud.
 
+::: warning Legacy AMD SEV sections
+Sections marked **Legacy AMD SEV** below describe the deprecated full-disk
+flow. They do not apply to SEV-SNP or the `--encrypt-rootfs` chroot runtime.
+In the SEV-SNP chroot runtime, systemd and cloud-init are not running; inspect
+the foreground init's output with `aleph instance logs`.
+:::
+
 ## Diagnosing Issues
 
 ### Fetch VM Logs
@@ -28,7 +35,7 @@ cloud-init[502]: Cloud-init v. 24.1.3-0ubuntu1~22.04.5 finished at Thu, 05 Sep 2
 Ubuntu 22.04.4 LTS dbnszzoulvoea7crseir75egj4xbm5zzzaaut2nbpknjadidp3ua ttyS0
 ```
 
-### Test Your VM Image Locally
+### Test Your VM Image Locally (Legacy Full-Disk)
 
 If the VM fails to start on Aleph Cloud, try launching your disk image locally with QEMU to verify it was properly built:
 
@@ -83,7 +90,7 @@ If you're unable to connect to your VM via SSH:
    aleph instance logs <vm_hash>
    ```
 
-### Wrong Decryption Password
+### Wrong Decryption Password (Legacy AMD SEV)
 
 If you entered the wrong decryption password while starting the VM, you need to reboot it:
 
@@ -100,7 +107,51 @@ aleph instance confidential init-session <vm_hash>
 aleph instance confidential start <vm_hash>
 ```
 
-### "Bad Measurement" Error
+### VM Powers Off After LUKS Unlock
+
+If the logs show the LUKS volume unlocked and mounted, followed by:
+
+```text
+init: starting /sbin/init from rootfs
+init: /sbin/init exited; powering off
+```
+
+then the encrypted rootfs is valid, but its `/sbin/init` is not compatible with
+the SEV-SNP chroot runtime. The runtime starts the rootfs init as a child
+process, not as PID 1; standard systemd cannot run there and exits immediately.
+
+Replace the systemd init with a foreground init that starts your service and
+stays in the foreground.
+
+::: tip Persistence
+Mounting `devpts` or changing the guest at runtime does not update the uploaded
+image hash. Put the change in `/sbin/init`; a host-persistent rootfs keeps it
+for that instance, but a new instance or reinstall from the same image returns
+to the original init. Rebuild and re-upload the image to make the fix permanent
+for future deployments.
+:::
+
+### SEV-SNP TCB Below the Required Floor
+
+If `aleph instance unlock` fails with:
+
+```text
+SEV-SNP TCB below the required floor: launch TCB below floor (Microcode X<Y)
+```
+
+the CRN's AMD microcode/firmware is older than the network's minimum. Use
+another CRN, or ask the node operator to update the host firmware. For
+controlled testing only, you can acknowledge the downgrade:
+
+```bash
+aleph instance unlock <vm-hash> \
+  --crn <CRN_URL> \
+  --passphrase-file ./luks-passphrase \
+  --min-tcb microcode=<X> \
+  --accept-outdated-tcb
+```
+
+### "Bad Measurement" Error (Legacy AMD SEV)
 
 If you see this error in the logs:
 
@@ -138,7 +189,13 @@ qemu-system-x86_64: failed to initialize kvm: Operation not permitted
 2. **If the Error Persists**  
    Contact the Aleph Cloud support team with your VM hash and the node URL. The node operator may need to verify and update their platform certificate.
 
-### VM Starts But Services Don't Work
+### VM Starts But Services Don't Work (Legacy AMD SEV)
+
+::: info SEV-SNP
+The SEV-SNP chroot runtime does not run systemd or cloud-init. For a SEV-SNP
+instance, inspect the foreground init's output with `aleph instance logs`
+instead of using `systemctl` or cloud-init logs.
+:::
 
 If your VM boots but your application or services aren't functioning:
 
@@ -166,7 +223,7 @@ If your VM boots but your application or services aren't functioning:
 4. **Review Application Logs**  
    Check application-specific logs for errors.
 
-### Disk Encryption Issues
+### Disk Encryption Issues (Legacy AMD SEV)
 
 If the VM fails to decrypt the disk:
 
@@ -191,7 +248,7 @@ dmesg | grep -i sev
 
 You should see output indicating that AMD SEV is active.
 
-### Debugging Session Initialization
+### Debugging Session Initialization (Legacy AMD SEV)
 
 For more verbose output during session initialization:
 
